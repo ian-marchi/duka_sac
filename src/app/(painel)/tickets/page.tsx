@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { supabaseServer } from '@/lib/supabase/server'
+import { lerTudo } from '@/lib/supabase/lerTudo'
 import type { AppUser, AppOpen, AiUsageRow, Report } from '@/lib/types'
 import { analisar, addDays, hojeSP, diffDays, GRUPO_META } from '@/lib/analytics'
 import { resumirAlunos } from '@/lib/alunos'
@@ -26,9 +27,9 @@ export default async function TicketsPage({ searchParams }: { searchParams: Prom
   const since = addDays(hoje, -days)
 
   const [{ data: users }, { data: opens }, { data: usage }, { data: abertos }, { data: reports }] = await Promise.all([
-    pub.from('users').select('id, full_name, username, email, premium_status, total_points, current_streak, last_activity_date, onboarding_completed, target_exam, target_course, age, school_type, weekly_availability, created_at').limit(5000),
-    pub.from('app_opens').select('user_id, dia, aberturas').limit(50000),
-    pub.from('ai_usage').select('user_id, feature, total_tokens, ok, cost_usd, created_at').gte('created_at', `${since}T00:00:00Z`).limit(50000),
+    lerTudo(() => pub.from('users').select('id, full_name, username, email, premium_status, total_points, current_streak, last_activity_date, onboarding_completed, target_exam, target_course, age, school_type, weekly_availability, created_at').order('id')),
+    lerTudo(() => pub.from('app_opens').select('user_id, dia, aberturas').order('dia').order('user_id')),
+    lerTudo(() => pub.from('ai_usage').select('user_id, feature, total_tokens, ok, cost_usd, created_at').gte('created_at', `${since}T00:00:00Z`).order('id')),
     supabase.from('tickets').select('id, priority, status').in('status', ['new', 'triage', 'open', 'waiting_user']).limit(5000),
     supabase.from('reports').select('*').eq('kind', 'diario').order('created_at', { ascending: false }).limit(1),
   ])

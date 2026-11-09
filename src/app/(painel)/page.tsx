@@ -1,4 +1,5 @@
 import { supabaseServer } from '@/lib/supabase/server'
+import { lerTudo } from '@/lib/supabase/lerTudo'
 import type { AppUser, AppOpen, AiUsageRow, TicketStatus } from '@/lib/types'
 import { STATUS_GROUPS } from '@/lib/types'
 import { analisar, addDays, diffDays, hojeSP } from '@/lib/analytics'
@@ -38,13 +39,13 @@ export default async function VisaoGeralPage({ searchParams }: { searchParams: P
   const supabase = await supabaseServer()
   const pub = supabase.schema('public')
   const [{ data: users, error: uErr }, { data: opens }, { data: usage }, { data: ultimos }, { data: abertos }] = await Promise.all([
-    pub.from('users').select(
+    lerTudo(() => pub.from('users').select(
       'id, full_name, username, email, premium_status, total_points, current_streak, last_activity_date, ' +
       'onboarding_completed, target_exam, target_course, age, school_type, weekly_availability, created_at, avatar_url',
-    ).limit(5000),
-    pub.from('app_opens').select('user_id, dia, aberturas').limit(50000),
-    pub.from('ai_usage').select('user_id, feature, total_tokens, ok, cost_usd, created_at')
-      .gte('created_at', `${since}T00:00:00Z`).lt('created_at', `${addDays(ate, 1)}T00:00:00Z`).limit(50000),
+    ).order('id')),
+    lerTudo(() => pub.from('app_opens').select('user_id, dia, aberturas').order('dia').order('user_id')),
+    lerTudo(() => pub.from('ai_usage').select('user_id, feature, total_tokens, ok, cost_usd, created_at')
+      .gte('created_at', `${since}T00:00:00Z`).lt('created_at', `${addDays(ate, 1)}T00:00:00Z`).order('id')),
     supabase.from('tickets').select('id, ref, apelido, title, message, kind, status, priority, created_at, reporter_name')
       .order('created_at', { ascending: false }).limit(7),
     supabase.from('tickets').select('status').in('status', ['new', 'triage', 'open', 'waiting_user']).limit(5000),

@@ -1,5 +1,6 @@
 import Link from 'next/link'
 import { supabaseServer } from '@/lib/supabase/server'
+import { lerTudo } from '@/lib/supabase/lerTudo'
 import { addDays, hojeSP, diffDays } from '@/lib/analytics'
 import { BarList } from '@/components/charts/BarList'
 import { Sparkbars } from '@/components/charts/Sparkbars'
@@ -32,9 +33,9 @@ export default async function HabitoPage() {
   const d60 = addDays(hoje, -60)
 
   const [{ data: users }, { data: opens }, { data: lancs }, { data: lems }, { data: abs }, { data: toks }, { data: cfg }] = await Promise.all([
-    pub.from('users').select('id, created_at, onboarding_completed, lembrete_h, lembrete_fonte, lembretes_ativos, current_streak, last_activity_date').limit(5000),
-    pub.from('app_opens').select('user_id, dia, aberturas').limit(50000),
-    pub.from('pontos_lancamentos').select('user_id, criado_em, acao').gte('criado_em', `${d60}T00:00:00Z`).limit(50000),
+    lerTudo(() => pub.from('users').select('id, created_at, onboarding_completed, lembrete_h, lembrete_fonte, lembretes_ativos, current_streak, last_activity_date').order('id')),
+    lerTudo(() => pub.from('app_opens').select('user_id, dia, aberturas').order('dia').order('user_id')),
+    lerTudo(() => pub.from('pontos_lancamentos').select('user_id, criado_em, acao').gte('criado_em', `${d60}T00:00:00Z`).order('id')),
     pub.from('lembretes_enviados').select('template, passo, enviado_em, aberto_em, convertido_em, erro').gte('enviado_em', `${d60}T00:00:00Z`).limit(20000),
     pub.from('aberturas').select('origem, aberto_em').gte('aberto_em', `${addDays(hoje, -30)}T00:00:00Z`).limit(50000),
     pub.from('push_tokens').select('user_id').limit(5000),

@@ -1,4 +1,5 @@
 import { supabaseServer } from '@/lib/supabase/server'
+import { lerTudo } from '@/lib/supabase/lerTudo'
 import type { AppUser, AppOpen, AiUsageRow } from '@/lib/types'
 import { analisar, addDays, hojeSP, GRUPO_META } from '@/lib/analytics'
 import { alunosDeLinhas, resumirAlunos, escolaCurta, type LinhaScan, type ContatoWs, type OrigemManual } from '@/lib/alunos'
@@ -27,14 +28,14 @@ export default async function AlunosPage({ searchParams }: { searchParams: Promi
   const since = addDays(hoje, -days)
 
   const [{ data: users, error: uErr }, { data: opens }, { data: tempoDiario }, { data: usage }, { data: sims }, { data: essays }, { data: tickets }, { data: scanLinhas }, { data: contatos }, { data: origens }, { data: devices }, { data: pushes }, { data: avisos }] = await Promise.all([
-    pub.from('users').select('id, full_name, username, email, premium_status, total_points, current_streak, last_activity_date, onboarding_completed, target_exam, target_course, age, school_type, weekly_availability, created_at, phone, phone_verified_at').limit(5000),
-    pub.from('app_opens').select('user_id, dia, aberturas').limit(50000),
+    lerTudo(() => pub.from('users').select('id, full_name, username, email, premium_status, total_points, current_streak, last_activity_date, onboarding_completed, target_exam, target_course, age, school_type, weekly_availability, created_at, phone, phone_verified_at').order('id')),
+    lerTudo(() => pub.from('app_opens').select('user_id, dia, aberturas').order('dia').order('user_id')),
     // 132: tempo dentro do app por dia (view agregada; só versões 1.3.0+ gravam)
     pub.from('tempo_app_diario').select('user_id, dia, segundos').gte('dia', addDays(hoje, -30)).limit(50000),
-    pub.from('ai_usage').select('user_id, feature, total_tokens, ok, cost_usd, created_at').gte('created_at', `${since}T00:00:00Z`).limit(50000),
+    lerTudo(() => pub.from('ai_usage').select('user_id, feature, total_tokens, ok, cost_usd, created_at').gte('created_at', `${since}T00:00:00Z`).order('id')),
     // 113: o admin passou a enxergar simulations/essays (antes vinha vazio e o card dizia 0 pra todo mundo)
-    pub.from('simulations').select('user_id, total_questions, correct_answers, status, started_at, points_earned, type, exam, subject').limit(20000),
-    pub.from('essays').select('user_id, created_at').limit(20000),
+    lerTudo(() => pub.from('simulations').select('user_id, total_questions, correct_answers, status, started_at, points_earned, type, exam, subject').order('id')),
+    lerTudo(() => pub.from('essays').select('user_id, created_at').order('id')),
     supabase.from('tickets').select('id, ref, apelido, title, priority, status, user_id, created_at, platform, os_version, device_model, app_version').limit(5000),
     // planilha do WhatsApp (migration 089): o que o scan gravou
     supabase.from('alunos_whatsapp').select('telefone, contato, nome, telefone_informado, escola_bruta, ano_bruto, status, observacao, cadastrado_no_bot, registrado_no_app, primeira_msg, ultima_msg, atualizado_em').limit(10000),

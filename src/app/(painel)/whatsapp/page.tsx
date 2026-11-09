@@ -1,4 +1,5 @@
 import { supabaseServer } from '@/lib/supabase/server'
+import { lerTudo } from '@/lib/supabase/lerTudo'
 import type { AppUser, AppOpen } from '@/lib/types'
 import { analisar, hojeSP, GRUPO_META } from '@/lib/analytics'
 import { CANAL_LABEL } from '@/lib/alunos'
@@ -26,8 +27,8 @@ export default async function WhatsappPage({ searchParams }: { searchParams: Pro
   const hoje = hojeSP()
 
   const [{ data: users }, { data: opens }, { data: scanLinhas }, { data: scanRuns }, { data: contatos }, { data: devices }, { count: naoLidas }, { count: naFila }] = await Promise.all([
-    pub.from('users').select('id, full_name, username, email, premium_status, total_points, current_streak, last_activity_date, onboarding_completed, target_exam, target_course, age, school_type, weekly_availability, created_at, phone').limit(5000),
-    pub.from('app_opens').select('user_id, dia, aberturas').limit(50000),
+    lerTudo(() => pub.from('users').select('id, full_name, username, email, premium_status, total_points, current_streak, last_activity_date, onboarding_completed, target_exam, target_course, age, school_type, weekly_availability, created_at, phone').order('id')),
+    lerTudo(() => pub.from('app_opens').select('user_id, dia, aberturas').order('dia').order('user_id')),
     supabase.from('alunos_whatsapp').select('telefone, contato, nome, telefone_informado, escola_bruta, ano_bruto, status, observacao, cadastrado_no_bot, registrado_no_app, primeira_msg, ultima_msg, atualizado_em').limit(10000),
     supabase.from('alunos_scan_runs').select('id, origem, status, solicitado_em, iniciado_em, concluido_em, total, erro').order('id', { ascending: false }).limit(5),
     supabase.from('contatos_whatsapp').select('user_id, telefone, escola, ano, como').limit(5000),
