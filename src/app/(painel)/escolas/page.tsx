@@ -4,8 +4,8 @@ import { NovaEscola } from '@/components/escolas/NovaEscola'
 
 export const dynamic = 'force-dynamic'
 
-type Escola = { id: string; nome: string; cidade: string | null; uf: string | null; status: string; premium_ate: string | null; contato_nome: string | null; criado_em: string }
-type Aluno = { escola_id: string; status: string; user_id: string | null; convidado_em: string | null }
+type Escola = { id: string; nome: string; cidade: string | null; uf: string | null; status: string; premium_ate: string | null; contato_nome: string | null; criado_em: string; vagas: number | null }
+type Aluno = { escola_id: string; status: string; user_id: string | null; convidado_em: string | null; tipo: string }
 
 const STATUS: Record<string, { label: string; cls: string }> = {
   ativa: { label: 'Ativa', cls: 'border-ok/50 bg-ok/15 text-ok' },
@@ -16,8 +16,8 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 export default async function EscolasPage() {
   const supabase = await supabaseServer()
   const [{ data: escolas, error }, { data: alunos }] = await Promise.all([
-    supabase.from('escolas').select('id, nome, cidade, uf, status, premium_ate, contato_nome, criado_em').order('criado_em', { ascending: false }),
-    supabase.from('escola_alunos').select('escola_id, status, user_id, convidado_em').limit(10000),
+    supabase.from('escolas').select('id, nome, cidade, uf, status, premium_ate, contato_nome, criado_em, vagas').order('criado_em', { ascending: false }),
+    supabase.from('escola_alunos').select('escola_id, status, user_id, convidado_em, tipo').limit(10000),
   ])
   if (error) return <div className="p-6 text-sm text-muted">Não consegui ler <code>support.escolas</code>: {error.message}</div>
   const E = (escolas ?? []) as Escola[]
@@ -28,7 +28,7 @@ export default async function EscolasPage() {
       <div className="mb-4 flex items-center justify-between">
         <div>
           <h1 className="text-lg font-bold">Escolas parceiras</h1>
-          <p className="text-xs text-muted">O diretor paga; os alunos da lista ganham Premium enquanto a escola estiver ativa. Quem não tem conta recebe o convite pelo WhatsApp.</p>
+          <p className="text-xs text-muted">Licença por vaga: os alunos da lista ganham Premium e salas de turma enquanto a escola estiver ativa. O e-mail do responsável libera o painel da escola.</p>
         </div>
       </div>
 
@@ -56,7 +56,7 @@ export default async function EscolasPage() {
                   </div>
                 </div>
                 <div className="grid grid-cols-4 gap-3 text-center text-[11px]">
-                  <div><div className="font-display text-lg font-extrabold">{as.length}</div><div className="kicker">alunos</div></div>
+                  <div><div className="font-display text-lg font-extrabold">{as.filter((a) => a.tipo !== 'professor').length}{e.vagas != null ? <span className="text-xs text-muted">/{e.vagas}</span> : null}</div><div className="kicker">{e.vagas != null ? 'vagas' : 'alunos'}</div></div>
                   <div><div className="font-display text-lg font-extrabold">{comConta}</div><div className="kicker">com conta</div></div>
                   <div><div className="font-display text-lg font-extrabold text-ok">{premium}</div><div className="kicker">premium</div></div>
                   <div><div className={`font-display text-lg font-extrabold ${semConvite ? 'text-p1' : ''}`}>{pendentes}</div><div className="kicker">{semConvite ? `${semConvite} sem convite` : 'sem conta'}</div></div>

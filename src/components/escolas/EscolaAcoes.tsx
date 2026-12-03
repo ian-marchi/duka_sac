@@ -3,13 +3,13 @@
 import Link from 'next/link'
 import { useState, useTransition } from 'react'
 import { useRouter } from 'next/navigation'
-import type { EscolaRow, AlunoRow } from '@/app/(painel)/escolas/[id]/page'
-import { adicionarAlunos, convidar, editarEscola, mudarStatus, removerAluno, vincular } from '@/app/(painel)/escolas/actions'
+import type { EscolaRow, AlunoRow, ResponsavelRow } from '@/app/(painel)/escolas/[id]/page'
+import { adicionarAlunos, adicionarResponsavel, convidar, editarEscola, mudarStatus, removerAluno, removerResponsavel, vincular } from '@/app/(painel)/escolas/actions'
 
 const fmt = (iso: string | null | undefined) => {
   if (!iso) return '—'
   const d = new Date(iso)
-  return `${d.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`
+  return `${d.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' })} ${d.toLocaleTimeString('pt-BR', { timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit' })}`
 }
 const tel = (t: string | null) => (t ? t.replace(/^55(\d{2})(\d{5})(\d{4})$/, '($1) $2-$3') : '—')
 
@@ -20,7 +20,10 @@ const STATUS_ALUNO: Record<AlunoRow['status'], { label: string; cls: string; dic
   removido: { label: 'Removido', cls: 'border-border bg-elev text-muted', dica: 'Tirado da lista; o Premium da escola foi retirado.' },
 }
 
-export function EscolaAcoes({ escola, alunos, modelo, envios }: { escola: EscolaRow; alunos: AlunoRow[]; modelo: string; envios: Record<string, { status: string; quando: string }> }) {
+export function EscolaAcoes({ escola, alunos, modelo, envios, responsaveis }: {
+  escola: EscolaRow; alunos: AlunoRow[]; modelo: string; envios: Record<string, { status: string; quando: string }>
+  responsaveis: ResponsavelRow[]
+}) {
   const router = useRouter()
   const [pending, start] = useTransition()
   const [msg, setMsg] = useState<string | null>(null)
@@ -29,11 +32,17 @@ export function EscolaAcoes({ escola, alunos, modelo, envios }: { escola: Escola
   const [editando, setEditando] = useState(false)
   const [mostrarModelo, setMostrarModelo] = useState(false)
   const [modeloEdit, setModeloEdit] = useState(modelo)
+  const [respEmail, setRespEmail] = useState('')
+  const [respNome, setRespNome] = useState('')
 
   const vivos = alunos.filter((a) => a.status !== 'removido')
   const pendentes = vivos.filter((a) => a.status === 'pendente')
   const paraConvidar = pendentes.filter((a) => a.telefone && (!a.convidado_em || Date.now() - new Date(a.convidado_em).getTime() > 7 * 86400_000))
   const premium = vivos.filter((a) => a.status === 'premium').length
+  const vagasUsadas = vivos.filter((a) => a.tipo !== 'professor').length
+  const professores = vivos.length - vagasUsadas
+  const SERIE: Record<string, string> = { '8': '8º ano', '9': '9º ano', '1': '1ª série', '2': '2ª série', '3': '3ª série', cursinho: 'cursinho' }
+  const data = (iso: string | null) => (iso ? iso.split('-').reverse().join('/') : null)
 
   const rodar = (fn: () => Promise<{ ok: boolean; erro?: string; info?: string; n?: number; ignorados?: string[] }>, okMsg: (r: { info?: string; n?: number; ignorados?: string[] }) => string) =>
     start(async () => {
@@ -57,7 +66,10 @@ export function EscolaAcoes({ escola, alunos, modelo, envios }: { escola: Escola
               {escola.contato_nome ? ` · ${escola.contato_nome}` : ''}{escola.contato_telefone ? ` · ${escola.contato_telefone}` : ''}{escola.contato_email ? ` · ${escola.contato_email}` : ''}
             </div>
             <div className="mt-1 text-xs text-fg2">
-              Premium {escola.premium_ate ? `até ${escola.premium_ate.split('-').reverse().join('/')}` : 'enquanto a escola estiver ativa'} · <b>{premium}</b> de {vivos.length} alunos com Premium agora
+              Licença {escola.inicio ? `de ${data(escola.inicio)} ` : ''}{escola.premium_ate ? `até ${data(escola.premium_ate)}` : 'enquanto a escola estiver ativa'}
+              {' · '}<b className={escola.vagas != null && vagasUsadas >= escola.vagas ? 'text-p1' : ''}>{vagasUsadas}</b>{escola.vagas != null ? ` de ${escola.vagas} vagas` : ' alunos (sem teto de vagas)'}
+              {professores ? ` · ${professores} professor(es)` : ''} · <b>{premium}</b> com Premium agora
+              {escola.valor_aluno != null ? ` · R$ ${Number(escola.valor_aluno).toFixed(2).replace('.', ',')}/aluno` : ''}
             </div>
             {escola.obs && <div className="mt-1 text-[11px] text-muted">{escola.obs}</div>}
           </div>
@@ -91,7 +103,10 @@ export function EscolaAcoes({ escola, alunos, modelo, envios }: { escola: Escola
             <input name="contato_nome" defaultValue={escola.contato_nome ?? ''} className="input" placeholder="Contato" />
             <input name="contato_telefone" defaultValue={escola.contato_telefone ?? ''} className="input" placeholder="Telefone" />
             <input name="contato_email" defaultValue={escola.contato_email ?? ''} className="input" placeholder="E-mail" />
-            <label className="text-[11px] text-muted">Premium até<input name="premium_ate" type="date" defaultValue={escola.premium_ate ?? ''} className="input mt-1 w-full" /></label>
+            <label className="text-[11px] text-muted">Vagas contratadas<input name="vagas" type="number" min={0} defaultValue={escola.vagas ?? ''} placeholder="sem teto" className="input mt-1 w-full" /></label>
+            <label className="text-[11px] text-muted">Início da licença<input name="inicio" type="date" defaultValue={escola.inicio ?? ''} className="input mt-1 w-full" /></label>
+            <label className="text-[11px] text-muted">Fim da licença<input name="premium_ate" type="date" defaultValue={escola.premium_ate ?? ''} className="input mt-1 w-full" /></label>
+            <label className="text-[11px] text-muted">Valor por aluno (R$)<input name="valor_aluno" inputMode="decimal" defaultValue={escola.valor_aluno ?? ''} className="input mt-1 w-full" /></label>
             <textarea name="obs" defaultValue={escola.obs ?? ''} className="input md:col-span-2" rows={2} placeholder="Observações" />
             <button type="submit" className="clay px-3 py-1.5 text-[12px] md:col-span-3" disabled={pending}>Salvar</button>
           </form>
@@ -114,7 +129,9 @@ export function EscolaAcoes({ escola, alunos, modelo, envios }: { escola: Escola
                 const env = a.telefone ? envios[a.telefone] : undefined
                 return (
                   <tr key={a.id} className={`border-t border-border ${a.status === 'removido' ? 'opacity-50' : ''}`}>
-                    <td className="py-1.5 font-bold">{a.nome}</td>
+                    <td className="py-1.5 font-bold">{a.nome}
+                      <div className="font-normal text-muted">{a.tipo === 'professor' ? 'professor' : a.serie ? SERIE[a.serie] ?? a.serie : 'sem série'}{a.nascimento ? ` · nasc. ${data(a.nascimento)}` : ''}{a.conta_criada ? ' · conta aberta pela escola' : ''}</div>
+                    </td>
                     <td className="text-fg2"><div>{a.email ?? '—'}</div><div className="font-mono text-muted">{tel(a.telefone)}</div></td>
                     <td><span className={`rounded-full border px-2 py-0.5 font-display text-[10px] font-extrabold ${st.cls}`} title={st.dica}>{st.label}</span></td>
                     <td>
@@ -143,6 +160,30 @@ export function EscolaAcoes({ escola, alunos, modelo, envios }: { escola: Escola
         </div>
 
         <div className="space-y-4">
+          <div className="card p-4">
+            <h3 className="card-h">Responsáveis ({responsaveis.length})</h3>
+            <p className="kicker mt-1">Quem entra no painel da escola com a própria conta Duka. O acesso vale assim que existir uma conta com este e-mail.</p>
+            <ul className="mt-2 space-y-1 text-[11px]">
+              {responsaveis.map((r) => (
+                <li key={r.id} className="flex items-center gap-2">
+                  <span className="min-w-0 flex-1 truncate"><b>{r.nome ?? r.email}</b>{r.nome ? <span className="text-muted"> · {r.email}</span> : null}</span>
+                  <span className={`rounded-full border px-2 py-0.5 font-display text-[10px] font-extrabold ${r.user_id ? 'border-ok/50 bg-ok/15 text-ok' : 'border-p1/50 bg-p1/15 text-p1'}`}>{r.user_id ? 'com acesso' : 'sem conta ainda'}</span>
+                  <button type="button" className="text-[10px] text-muted hover:text-p0" disabled={pending}
+                    onClick={() => { if (confirm(`Tirar o acesso de ${r.email} ao painel desta escola?`)) rodar(() => removerResponsavel(escola.id, r.id), () => 'Acesso retirado.') }}>remover</button>
+                </li>
+              ))}
+              {responsaveis.length === 0 && <li className="text-muted">Ninguém da escola tem acesso ao painel ainda.</li>}
+            </ul>
+            <div className="mt-2 grid gap-2">
+              <input value={respEmail} onChange={(e) => setRespEmail(e.target.value)} type="email" placeholder="E-mail do responsável" className="input w-full" />
+              <input value={respNome} onChange={(e) => setRespNome(e.target.value)} placeholder="Nome (diretor, coordenação)" className="input w-full" />
+              <button type="button" className="clay px-3 py-1 text-[11px]" disabled={pending || !respEmail.trim()}
+                onClick={() => rodar(() => adicionarResponsavel(escola.id, respEmail.trim(), respNome.trim() || null), () => { setRespEmail(''); setRespNome(''); return 'Responsável adicionado.' })}>
+                Dar acesso ao painel da escola
+              </button>
+            </div>
+          </div>
+
           <div className="card p-4">
             <h3 className="card-h">Colar lista de alunos</h3>
             <p className="kicker mt-1">Como vem do WhatsApp: nome numa linha, e-mail e telefone nas seguintes. Numeração é ignorada.</p>

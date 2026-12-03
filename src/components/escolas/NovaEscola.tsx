@@ -17,7 +17,7 @@ export function NovaEscola() {
         const el = ev.currentTarget
         start(async () => {
           const r = await criarEscola(form)
-          setMsg(r.ok ? 'Escola cadastrada.' : r.erro ?? 'não deu')
+          setMsg(r.ok ? (r.info ?? 'Escola cadastrada.') : r.erro ?? 'não deu')
           if (r.ok) { el.reset(); router.refresh() }
         })
       }}
@@ -31,7 +31,19 @@ export function NovaEscola() {
       <input name="contato_nome" placeholder="Contato (diretor, coordenação)" className="input w-full" />
       <input name="contato_telefone" placeholder="Telefone do contato" className="input w-full" />
       <input name="contato_email" placeholder="E-mail do contato" type="email" className="input w-full" />
-      <label className="block text-[11px] text-muted">Premium até <span className="text-fg2">(vazio = enquanto a escola estiver ativa)</span>
+      <input name="responsavel_email" placeholder="E-mail do responsável (acesso ao painel da escola)" type="email" className="input w-full" />
+      <div className="grid grid-cols-2 gap-2">
+        <label className="block text-[11px] text-muted">Vagas contratadas
+          <input name="vagas" type="number" min={0} placeholder="sem teto" className="input mt-1 w-full" />
+        </label>
+        <label className="block text-[11px] text-muted">Valor por aluno (R$)
+          <input name="valor_aluno" inputMode="decimal" placeholder="0,00" className="input mt-1 w-full" />
+        </label>
+      </div>
+      <label className="block text-[11px] text-muted">Início da licença
+        <input name="inicio" type="date" className="input mt-1 w-full" />
+      </label>
+      <label className="block text-[11px] text-muted">Fim da licença <span className="text-fg2">(vazio = enquanto a escola estiver ativa)</span>
         <input name="premium_ate" type="date" className="input mt-1 w-full" />
       </label>
       <textarea name="obs" placeholder="Observações (valor, quem paga, combinado)" rows={2} className="input w-full" />

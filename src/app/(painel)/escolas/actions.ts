@@ -15,14 +15,22 @@ export async function criarEscola(form: FormData): Promise<R> {
   const nome = String(form.get('nome') ?? '').trim()
   if (!nome) return { ok: false, erro: 'Nome da escola é obrigatório.' }
   const supabase = await supabaseServer()
-  const { error } = await supabase.from('escolas').insert({
+  const { data, error } = await supabase.from('escolas').insert({
     nome,
     cidade: str(form.get('cidade')), uf: str(form.get('uf'))?.toUpperCase().slice(0, 2) ?? null,
     contato_nome: str(form.get('contato_nome')), contato_telefone: str(form.get('contato_telefone')), contato_email: str(form.get('contato_email'))?.toLowerCase() ?? null,
     premium_ate: str(form.get('premium_ate')), obs: str(form.get('obs')),
-  })
+    ...licenca(form),
+  }).select('id').single()
   revalidatePath('/escolas')
-  return error ? { ok: false, erro: error.message } : { ok: true }
+  if (error) return { ok: false, erro: error.message }
+  // o e-mail do responsável é o que libera o painel da escola (escolas.dukaenem.com.br)
+  const resp = str(form.get('responsavel_email'))
+  if (resp && data?.id) {
+    const { error: e2 } = await supabase.rpc('escola_admin_adicionar', { p_escola: data.id, p_email: resp, p_nome: str(form.get('contato_nome')) })
+    if (e2) return { ok: true, info: `Escola criada, mas o responsável não entrou: ${e2.message}` }
+  }
+  return { ok: true }
 }
 
 export async function editarEscola(id: string, form: FormData): Promise<R> {
@@ -32,6 +40,7 @@ export async function editarEscola(id: string, form: FormData): Promise<R> {
     cidade: str(form.get('cidade')), uf: str(form.get('uf'))?.toUpperCase().slice(0, 2) ?? null,
     contato_nome: str(form.get('contato_nome')), contato_telefone: str(form.get('contato_telefone')), contato_email: str(form.get('contato_email'))?.toLowerCase() ?? null,
     premium_ate: str(form.get('premium_ate')), obs: str(form.get('obs')), atualizado_em: new Date().toISOString(),
+    ...licenca(form),
   }).eq('id', id)
   revalidatePath(`/escolas/${id}`)
   if (error) return { ok: false, erro: error.message }
@@ -91,6 +100,32 @@ export async function convidar(id: string, modelo: string | null): Promise<R> {
 export async function removerAluno(escolaId: string, alunoId: string): Promise<R> {
   const supabase = await supabaseServer()
   const { error } = await supabase.rpc('escola_aluno_remover', { p_aluno: alunoId })
+  revalidatePath(`/escolas/${escolaId}`)
+  return error ? { ok: false, erro: error.message } : { ok: true }
+}
+
+/** Licença por vaga (migration 140): vagas contratadas (vazio = sem teto), início e valor por aluno. */
+function licenca(form: FormData) {
+  const vagas = str(form.get('vagas'))
+  const valor = str(form.get('valor_aluno'))?.replace(',', '.')
+  return {
+    vagas: vagas && /^\d+$/.test(vagas) ? Number(vagas) : null,
+    inicio: str(form.get('inicio')),
+    valor_aluno: valor && !Number.isNaN(Number(valor)) ? Number(valor) : null,
+  }
+}
+
+/** Responsável da escola: quem entra no painel da escola com a própria conta Duka. Só o admin do Duka cadastra. */
+export async function adicionarResponsavel(id: string, email: string, nome: string | null): Promise<R> {
+  const supabase = await supabaseServer()
+  const { error } = await supabase.rpc('escola_admin_adicionar', { p_escola: id, p_email: email, p_nome: nome })
+  revalidatePath(`/escolas/${id}`)
+  return error ? { ok: false, erro: error.message } : { ok: true }
+}
+
+export async function removerResponsavel(escolaId: string, adminId: string): Promise<R> {
+  const supabase = await supabaseServer()
+  const { error } = await supabase.from('escola_admins').delete().eq('id', adminId).eq('escola_id', escolaId)
   revalidatePath(`/escolas/${escolaId}`)
   return error ? { ok: false, erro: error.message } : { ok: true }
 }
